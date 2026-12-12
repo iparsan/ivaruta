@@ -2,7 +2,7 @@
    Maprog para iPhone (web app instalable, PWA)
    Misma cuenta y mismas rutas que la app Android: usa el mismo
    proyecto de Supabase (supabase/schema.sql).
-   Licencia GPL-3.0 · © Iván Parrado (@iparsan)
+   Licencia GPL-3.0 · © iparsan
    ========================================================= */
 'use strict';
 

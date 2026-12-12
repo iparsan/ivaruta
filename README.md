@@ -4,7 +4,7 @@
 
 Es una app hecha desde cero como proyecto de clase. Todo el código es propio y está publicado con licencia GPL-3.0.
 
-> Autor: **Iván Parrado** ([@iparsan](https://github.com/iparsan)) · Proyecto de clase, 2026
+> Autor: **[@iparsan](https://github.com/iparsan)** · Proyecto de clase, 2026
 
 ---
 
