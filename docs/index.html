@@ -6,11 +6,11 @@
 <title>Ivaruta · Rutas al aire libre, libres y gratis</title>
 <meta name="description" content="Ivaruta es una app libre y gratuita para descubrir, grabar, seguir y compartir rutas de senderismo, bici y montaña. Para Android y iPhone.">
 <meta name="theme-color" content="#1B5E20">
-<link rel="canonical" href="http://iparsan.qd.je/maprog/">
+<link rel="canonical" href="http://iparsan.qd.je/ivaruta/">
 <meta name="robots" content="index,follow">
 <meta property="og:title" content="Ivaruta">
 <meta property="og:description" content="Descubre, graba, sigue y comparte rutas al aire libre. App libre y gratuita para Android y iPhone.">
-<meta property="og:image" content="http://iparsan.qd.je/maprog/ios/icons/icon-512.png">
+<meta property="og:image" content="http://iparsan.qd.je/ivaruta/ios/icons/icon-512.png">
 <link rel="icon" type="image/png" href="ios/icons/icon-192.png">
 <link rel="apple-touch-icon" href="ios/icons/apple-touch-icon.png">
 <style>
@@ -146,7 +146,7 @@ footer p{margin:4px 0}
         <h1>Tus rutas,<br><span>sin pagar nada.</span></h1>
         <p class="lead">Descubre, graba, sigue y comparte rutas de senderismo, bici, carrera y montaña. Con los senderos homologados de toda España y mapas que funcionan sin cobertura.</p>
         <div class="btns">
-          <a class="btn pri" href="https://github.com/iparsan/maprog/releases/latest/download/Maprog.apk">⬇ <span>Descargar para Android<small>Archivo APK · Android 8.0 o superior</small></span></a>
+          <a class="btn pri" href="https://github.com/iparsan/ivaruta/releases/latest/download/Ivaruta.apk">⬇ <span>Descargar para Android<small>Archivo APK · Android 8.0 o superior</small></span></a>
           <a class="btn sec" href="ios/">📱 <span>Abrir en iPhone<small>Versión web, sin App Store</small></span></a>
         </div>
         <p class="meta">Gratis · Sin anuncios · Código abierto (GPL-3.0)</p>
@@ -181,7 +181,7 @@ footer p{margin:4px 0}
 <div class="wrap">
   <div class="facts">
     <div><small>Versión</small><b id="ver">1.3.3</b></div>
-    <div><small>Descarga</small><b id="size">Maprog.apk · 15 MB</b></div>
+    <div><small>Descarga</small><b id="size">Ivaruta.apk · 15 MB</b></div>
     <div><small>Requisitos</small><b>Android 8.0+ · iPhone</b></div>
     <div><small>Precio</small><b>Gratis · GPL-3.0</b></div>
   </div>
@@ -213,11 +213,11 @@ footer p{margin:4px 0}
         <h3>🤖 Android</h3>
         <ol>
           <li>Pulsa <b>Descargar APK</b> desde el móvil.</li>
-          <li>Abre el archivo <b>Maprog.apk</b> que se ha descargado.</li>
+          <li>Abre el archivo <b>Ivaruta.apk</b> que se ha descargado.</li>
           <li>Si Android lo pide, permite <b>instalar apps de origen desconocido</b>.</li>
           <li>Pulsa <b>Instalar</b>. Necesitas Android 8.0 o superior.</li>
         </ol>
-        <a class="btn pri" href="https://github.com/iparsan/maprog/releases/latest/download/Maprog.apk">⬇ Descargar APK</a>
+        <a class="btn pri" href="https://github.com/iparsan/ivaruta/releases/latest/download/Ivaruta.apk">⬇ Descargar APK</a>
       </div>
       <div class="box">
         <h3>📱 iPhone</h3>
@@ -258,7 +258,7 @@ footer p{margin:4px 0}
         </ul>
       </div>
     </div>
-    <p style="margin-top:22px"><a href="https://github.com/iparsan/maprog#-funciones">Ver el historial completo de versiones →</a></p>
+    <p style="margin-top:22px"><a href="https://github.com/iparsan/ivaruta#-funciones">Ver el historial completo de versiones →</a></p>
   </div>
 </section>
 
@@ -303,12 +303,12 @@ footer p{margin:4px 0}
         <li><b>Tus datos protegidos.</b> Solo tú puedes editar tus rutas, tus fotos y tus comentarios.</li>
       </ul>
       <div class="tech"><span>Kotlin</span><span>Jetpack Compose</span><span>Room</span><span>osmdroid</span><span>Supabase</span><span>Leaflet</span><span>GitHub Actions</span></div>
-      <p style="margin-top:28px"><a class="btn sec" style="border:1.5px solid var(--line)" href="https://github.com/iparsan/maprog">Ver el código en GitHub →</a></p>
+      <p style="margin-top:28px"><a class="btn sec" style="border:1.5px solid var(--line)" href="https://github.com/iparsan/ivaruta">Ver el código en GitHub →</a></p>
     </div>
     <div class="code" aria-label="Ejemplo de cómo compilar Ivaruta">
       <span class="c"># Compílala tú mismo</span><br>
-      git clone https://github.com/iparsan/maprog<br>
-      cd maprog<br>
+      git clone https://github.com/iparsan/ivaruta<br>
+      cd ivaruta<br>
       ./gradlew assembleDebug<br><br>
       <span class="c"># Cada cambio en main genera</span><br>
       <span class="c"># un APK nuevo automáticamente</span>
@@ -331,9 +331,9 @@ footer p{margin:4px 0}
 </footer>
 
 <script>
-fetch("https://api.github.com/repos/iparsan/maprog/releases/latest").then(r=>r.ok?r.json():null).then(d=>{
-  if(!d)return;var a=(d.assets||[]).find(x=>x.name==="Maprog.apk");
-  if(a){document.getElementById("size").textContent="Maprog.apk · "+Math.round(a.size/1048576)+" MB";}
+fetch("https://api.github.com/repos/iparsan/ivaruta/releases/latest").then(r=>r.ok?r.json():null).then(d=>{
+  if(!d)return;var a=(d.assets||[]).find(x=>x.name==="Ivaruta.apk");
+  if(a){document.getElementById("size").textContent="Ivaruta.apk · "+Math.round(a.size/1048576)+" MB";}
   var f=new Date(d.published_at);if(!isNaN(f)){document.querySelectorAll(".meta").forEach(m=>m.textContent+=" · Actualizada el "+f.toLocaleDateString("es-ES"));}
 }).catch(()=>{});
 </script>

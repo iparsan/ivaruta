@@ -10,7 +10,7 @@ Es una app hecha desde cero como proyecto de clase. Todo el código es propio y 
 
 ## 📲 Descargar
 
-Ve a **[Releases](../../releases/latest)** y descarga `Maprog.apk` desde el móvil. Al abrirlo, Android pedirá permiso para instalar apps de origen desconocido. Requiere **Android 8.0** o superior.
+Ve a **[Releases](../../releases/latest)** y descarga `Ivaruta.apk` desde el móvil. Al abrirlo, Android pedirá permiso para instalar apps de origen desconocido. Requiere **Android 8.0** o superior.
 
 Cada vez que se sube código a `main`, GitHub Actions compila un APK nuevo automáticamente.
 
@@ -85,7 +85,7 @@ La app tiene tres pestañas: **Explora · Grabar ruta · Perfil**.
 ## 🏗️ Arquitectura
 
 ```
-app/src/main/java/com/iparsan/maprog/
+app/src/main/java/com/iparsan/ivaruta/
 ├── IvarutaApp.kt            Inicio: configuración de mapas, base de datos y notificaciones
 ├── data/                   Room (SQLite): rutas, puntos, waypoints y listas · Repo
 ├── recording/              Recorder (estado de la grabación) · RecordingService (GPS)
