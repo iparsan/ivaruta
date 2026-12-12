@@ -1,5 +1,5 @@
 /* =========================================================
-   Maprog para iPhone (web app instalable, PWA)
+   Ivaruta para iPhone (web app instalable, PWA)
    Misma cuenta y mismas rutas que la app Android: usa el mismo
    proyecto de Supabase (supabase/schema.sql).
    Licencia GPL-3.0 · © iparsan
@@ -129,7 +129,7 @@ const TM = {
 const Gpx = {
   write(name, desc, activity, pts, wpts) {
     const x = (s) => esc(s);
-    let o = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Maprog" xmlns="http://www.topografix.com/GPX/1/1">\n';
+    let o = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Ivaruta" xmlns="http://www.topografix.com/GPX/1/1">\n';
     o += `  <metadata><name>${x(name)}</name>${desc ? `<desc>${x(desc)}</desc>` : ''}</metadata>\n`;
     for (const w of wpts || []) o += `  <wpt lat="${w.lat}" lon="${w.lon}"><ele>${w.ele || 0}</ele><name>${x(w.name)}</name>${w.description ? `<desc>${x(w.description)}</desc>` : ''}<type>${x(w.type || 'generic')}</type></wpt>\n`;
     o += `  <trk><name>${x(name)}</name><type>${x(activity || 'hiking')}</type><trkseg>\n`;
@@ -455,7 +455,7 @@ const Explore = {
   async search(keepView = false) {
     const my = ++this.seq;
     const box = $('#results');
-    if (!sb) { box.innerHTML = '<div class="empty">No se ha podido cargar la conexión con Maprog.</div>'; return; }
+    if (!sb) { box.innerHTML = '<div class="empty">No se ha podido cargar la conexión con Ivaruta.</div>'; return; }
     if (!navigator.onLine) { box.innerHTML = '<div class="empty">📴 Sin conexión.<br>Tus rutas guardadas están en Perfil.</div>'; return; }
     box.innerHTML = '<div class="empty">Buscando…</div>';
     $('#count').textContent = '';
@@ -659,7 +659,7 @@ function renderTrail(p, T) {
     <div class="sec">
       <div class="muted">${a[2]} ${esc(a[1])}${official ? ` · <span class="badge ${esc(r.trail_type || '')}">🪧 ${esc(r.ref || r.trail_type || 'Homologado')}</span>` : ''}${r?.created_at && !official ? ` · ${Fmt.date(r.created_at)}` : ''}</div>
       ${r && !official ? `<div class="row" style="margin-top:8px"><div class="av" style="width:36px;height:36px;font-size:16px">${esc((r.username || '?')[0].toUpperCase())}</div><a href="#" id="author" style="font-weight:600">${esc(r.username || '')}</a>${!mine && r.user_id ? '<button class="btn sec2" id="follow" style="margin-left:auto;padding:6px 12px">Seguir</button>' : ''}</div>` : ''}
-      ${L0 && !r ? `<div class="muted" style="margin-top:4px">${L0.remoteId ? '☁️ Subida a Maprog' : L0.pending ? '⏳ Pendiente de subir' : '📱 Solo en este iPhone'} · ${Fmt.date(L0.createdAt)}</div>` : ''}
+      ${L0 && !r ? `<div class="muted" style="margin-top:4px">${L0.remoteId ? '☁️ Subida a Ivaruta' : L0.pending ? '⏳ Pendiente de subir' : '📱 Solo en este iPhone'} · ${Fmt.date(L0.createdAt)}</div>` : ''}
     </div>
     <div class="sec" style="padding-top:0"><div class="stats">
       <div class="stat"><b>${Fmt.km(st.distanceM)}</b><span>Distancia</span></div>
@@ -677,9 +677,9 @@ function renderTrail(p, T) {
       ${remoteId ? `<button class="btn sec2" id="bClap">👏 <span id="clapN">${r?.claps_count ?? ''}</span></button>` : ''}
       <button class="btn sec2" id="bGpx">⬇️ GPX</button>
       ${!L0 ? '<button class="btn sec2" id="bSave">💾 Guardar en el iPhone</button>' : ''}
-      ${L0 && !L0.remoteId && L0.origin !== 'saved' ? '<button class="btn" id="bUp">☁️ Subir a Maprog</button>' : ''}
+      ${L0 && !L0.remoteId && L0.origin !== 'saved' ? '<button class="btn" id="bUp">☁️ Subir a Ivaruta</button>' : ''}
       ${L0 ? '<button class="btn red" id="bDelL">🗑️ Borrar del iPhone</button>' : ''}
-      ${mine ? '<button class="btn red" id="bDelR">🗑️ Borrar de Maprog</button>' : ''}
+      ${mine ? '<button class="btn red" id="bDelR">🗑️ Borrar de Ivaruta</button>' : ''}
     </div>
     ${T.points.length > 1 ? '<div class="sec"><h3>Perfil de elevación</h3><canvas class="elev" id="elev"></canvas><div class="muted" id="elevInfo">Desliza el dedo por el perfil</div></div>' : ''}
     ${T.description ? `<div class="sec"><h3>Descripción</h3><div style="white-space:pre-wrap">${esc(T.description)}</div></div>` : ''}
@@ -717,14 +717,14 @@ function renderTrail(p, T) {
   if ($('#bUp', p.body)) $('#bUp', p.body).onclick = async (e) => {
     if (!Auth.need('Inicia sesión en Perfil para subir rutas')) return;
     e.target.disabled = true; e.target.textContent = 'Subiendo…';
-    try { await Sync.upload(L0); toast('☁️ Ruta publicada'); e.target.textContent = '✅ Subida'; } catch (err) { toast(`Error: ${err.message || err}`); e.target.disabled = false; e.target.textContent = '☁️ Subir a Maprog'; }
+    try { await Sync.upload(L0); toast('☁️ Ruta publicada'); e.target.textContent = '✅ Subida'; } catch (err) { toast(`Error: ${err.message || err}`); e.target.disabled = false; e.target.textContent = '☁️ Subir a Ivaruta'; }
   };
   if ($('#bDelL', p.body)) $('#bDelL', p.body).onclick = async () => {
     if (!(await confirmSheet('¿Borrar esta ruta del iPhone?', 'Borrar', true))) return;
     await DB.del(L0.id); toast('Borrada'); closePage(p); if (state.tab === 'profile') renderProfile();
   };
   if ($('#bDelR', p.body)) $('#bDelR', p.body).onclick = async () => {
-    if (!(await confirmSheet('¿Borrar la ruta de Maprog para todos?', 'Borrar', true))) return;
+    if (!(await confirmSheet('¿Borrar la ruta de Ivaruta para todos?', 'Borrar', true))) return;
     const { error } = await sb.from('trails').delete().eq('id', r.id);
     if (error) return toast(`Error: ${error.message}`);
     toast('Ruta borrada'); closePage(p); Explore.search();
@@ -846,7 +846,7 @@ function locateOnce(cb) {
   navigator.geolocation.getCurrentPosition((p) => cb({ lat: p.coords.latitude, lon: p.coords.longitude }), (e) => toast(geoErr(e)), { enableHighAccuracy: true, timeout: 15000 });
 }
 function geoErr(e) {
-  if (e.code === 1) return 'Permiso de ubicación denegado. Actívalo en Ajustes › Privacidad › Localización › Safari (o Maprog).';
+  if (e.code === 1) return 'Permiso de ubicación denegado. Actívalo en Ajustes › Privacidad › Localización › Safari (o Ivaruta).';
   if (e.code === 3) return 'El GPS tarda en responder… sal a cielo abierto.';
   return 'No se puede obtener la ubicación';
 }
@@ -1022,7 +1022,7 @@ const Rec = {
     this.save(); this.redraw(); this.renderCtl(); this.startWatch(); this.lockScreen();
     if (!localStorage.getItem('maprog-rec-tip')) {
       localStorage.setItem('maprog-rec-tip', '1');
-      const s = sheet(`<h2>Antes de empezar</h2><p>iPhone no deja que las web apps usen el GPS con la pantalla bloqueada. Maprog mantiene la pantalla encendida mientras grabas.</p><p><b>Consejo:</b> baja el brillo y no cambies de app. Si la bloqueas, el tramo sin señal se unirá con una línea recta al volver.</p><button class="btn block">Entendido</button>`);
+      const s = sheet(`<h2>Antes de empezar</h2><p>iPhone no deja que las web apps usen el GPS con la pantalla bloqueada. Ivaruta mantiene la pantalla encendida mientras grabas.</p><p><b>Consejo:</b> baja el brillo y no cambies de app. Si la bloqueas, el tramo sin señal se unirá con una línea recta al volver.</p><button class="btn block">Entendido</button>`);
       $('button', s.el).onclick = s.close;
     }
   },
@@ -1064,7 +1064,7 @@ const Rec = {
       <label class="f">Dificultad</label><select class="inp" id="sD">${DIFF.map((d, i) => `<option value="${i + 1}" ${i === 1 ? 'selected' : ''}>${d}</option>`).join('')}</select>
       <label class="f">Descripción</label><textarea class="inp" id="sDe" placeholder="Cuenta cómo es la ruta"></textarea>
       <label class="row" style="margin-top:12px"><input type="checkbox" id="sP" checked> Ruta pública (visible en Explora)</label>
-      <label class="row" style="margin-top:8px"><input type="checkbox" id="sU" ${Auth.user ? 'checked' : 'disabled'}> Subir a Maprog ${Auth.user ? '' : '<span class="muted">(inicia sesión)</span>'}</label>
+      <label class="row" style="margin-top:8px"><input type="checkbox" id="sU" ${Auth.user ? 'checked' : 'disabled'}> Subir a Ivaruta ${Auth.user ? '' : '<span class="muted">(inicia sesión)</span>'}</label>
       <div class="row" style="margin-top:16px"><button class="btn red" id="sX">Descartar</button><button class="btn sec2" id="sC" style="flex:1">Seguir grabando</button><button class="btn" id="sOk" style="flex:1">Guardar</button></div>`);
     if (this.follow) $('#sN', s.el).value = this.follow.name;
     $('#sC', s.el).onclick = () => { s.close(); this.resume(); };
@@ -1132,7 +1132,7 @@ async function renderProfile() {
   const u = Auth.user, pr = Auth.profile;
   let html = '';
   if (isIOS && !isStandalone()) {
-    html += `<div class="sec"><div class="tip"><b>📲 Instala Maprog en tu iPhone</b><br>En Safari pulsa <b>Compartir</b> (el cuadrado con la flecha ↑) y luego <b>«Añadir a pantalla de inicio»</b>. Se abrirá como una app, a pantalla completa.</div></div>`;
+    html += `<div class="sec"><div class="tip"><b>📲 Instala Ivaruta en tu iPhone</b><br>En Safari pulsa <b>Compartir</b> (el cuadrado con la flecha ↑) y luego <b>«Añadir a pantalla de inicio»</b>. Se abrirá como una app, a pantalla completa.</div></div>`;
   }
   if (!sb) html += '<div class="sec"><div class="tip">No se ha podido conectar con el servidor. Puedes grabar e importar rutas igualmente.</div></div>';
   else if (!u) {
@@ -1142,12 +1142,12 @@ async function renderProfile() {
       <label class="f">Email</label><input class="inp" id="aE" type="email" autocapitalize="none" autocomplete="email">
       <label class="f">Contraseña</label><input class="inp" id="aP" type="password" autocomplete="current-password" minlength="6">
       <button class="btn block" style="margin-top:14px" id="aGo">Entrar</button>
-      <p class="muted" style="margin-bottom:0">Es la misma cuenta que en Maprog para Android.</p>
+      <p class="muted" style="margin-bottom:0">Es la misma cuenta que en Ivaruta para Android.</p>
     </div></div>`;
   } else {
     html += `<div class="sec"><div class="row"><div class="av">${esc((pr?.username || u.email || '?')[0].toUpperCase())}</div><div style="flex:1;min-width:0"><b style="font-size:18px">${esc(pr?.username || '')}</b><div class="muted" style="overflow:hidden;text-overflow:ellipsis">${esc(u.email || '')}</div><div class="muted" id="pCounts"></div></div><button class="btn sec2" id="pOut" style="padding:6px 10px">Salir</button></div>
       <label class="f">Sobre mí</label><div class="row"><input class="inp" id="pBio" value="${esc(pr?.bio || '')}" maxlength="300" placeholder="Cuenta algo sobre ti"><button class="btn" id="pBioOk">OK</button></div></div>
-      <div class="sec" style="padding-bottom:0"><h3>Mis rutas en Maprog</h3></div><div class="list" id="pRemote"><div class="muted">Cargando…</div></div>`;
+      <div class="sec" style="padding-bottom:0"><h3>Mis rutas en Ivaruta</h3></div><div class="list" id="pRemote"><div class="muted">Cargando…</div></div>`;
   }
   html += `<div class="sec" style="padding-bottom:0"><div class="row"><h3 style="flex:1;margin:0">En este iPhone (${local.length})</h3><button class="btn sec2" id="pImport" style="padding:6px 12px">📂 Importar GPX</button></div></div>
     <div class="list" style="margin-top:8px">${local.length ? local.map((t) => {
@@ -1155,7 +1155,7 @@ async function renderProfile() {
       const tag = t.origin === 'saved' ? '💾 Guardada' : t.remoteId ? '☁️ Subida' : t.pending ? '⏳ Pendiente de subir' : '📱 Solo en el iPhone';
       return `<div class="card trail" data-local="${esc(t.id)}"><div class="em">${a[2]}</div><div style="flex:1;min-width:0"><div class="t">${esc(t.name)}</div><div class="s">${tag} · ${Fmt.date(t.createdAt)}</div><div class="m"><span>📏 ${Fmt.km(s.distanceM)}</span><span>⬆ ${Fmt.m(s.elevGainM)}</span>${s.totalTimeS ? `<span>⏱ ${Fmt.hm(s.totalTimeS)}</span>` : ''}</div></div></div>`;
     }).join('') : '<div class="empty" style="padding:20px">Aún no hay rutas. Graba una o guárdala desde Explora.</div>'}</div>
-    <div class="sec muted" style="font-size:12px">Maprog ${VERSION} para iPhone · Software libre (GPL-3.0) · <a href="https://github.com/iparsan/maprog" target="_blank" rel="noopener">Código</a><br>Mapas © OpenStreetMap (ODbL), OpenTopoMap (CC-BY-SA), PNOA © IGN. Altitudes: Copernicus DEM vía Open-Meteo.<br>Proyecto educativo independiente.</div>`;
+    <div class="sec muted" style="font-size:12px">Ivaruta ${VERSION} para iPhone · Software libre (GPL-3.0) · <a href="https://github.com/iparsan/maprog" target="_blank" rel="noopener">Código</a><br>Mapas © OpenStreetMap (ODbL), OpenTopoMap (CC-BY-SA), PNOA © IGN. Altitudes: Copernicus DEM vía Open-Meteo.<br>Proyecto educativo independiente.</div>`;
   box.innerHTML = html;
 
   $$('[data-local]', box).forEach((c) => { c.onclick = () => openLocalTrail(c.dataset.local); });
@@ -1233,7 +1233,7 @@ $('#gpxFile').addEventListener('change', async (e) => {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
   if (isIOS && !isStandalone() && !localStorage.getItem('maprog-install-tip')) {
     localStorage.setItem('maprog-install-tip', '1');
-    const s = sheet(`<h2>📲 Instala Maprog</h2><p>Para usarla como una app: en Safari pulsa <b>Compartir</b> <span style="font-size:18px">⎋</span> y elige <b>«Añadir a pantalla de inicio»</b>.</p><p class="muted">No hace falta la App Store. Funciona con tu cuenta de Maprog de Android.</p><button class="btn block">Vale</button>`);
+    const s = sheet(`<h2>📲 Instala Ivaruta</h2><p>Para usarla como una app: en Safari pulsa <b>Compartir</b> <span style="font-size:18px">⎋</span> y elige <b>«Añadir a pantalla de inicio»</b>.</p><p class="muted">No hace falta la App Store. Funciona con tu cuenta de Ivaruta de Android.</p><button class="btn block">Vale</button>`);
     $('button', s.el).onclick = s.close;
   }
 })();

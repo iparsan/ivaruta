@@ -1,4 +1,4 @@
-// Service worker de Maprog: la app funciona sin conexión y guarda las teselas de mapa vistas.
+// Service worker de Ivaruta: la app funciona sin conexión y guarda las teselas de mapa vistas.
 const VERSION = 'maprog-1.3.3';
 const SHELL = [
   './', 'index.html', 'app.js', 'manifest.webmanifest',
