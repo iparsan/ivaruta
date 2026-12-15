@@ -148,7 +148,7 @@ fun ImportarWebScreen(initialUrl: String?, onBack: () -> Unit, onImported: (Long
             }
             when {
                 current == null -> AskForLink(onOpen = { url = it })
-                yaLaTienes == false -> OpcionesImportar(current, onBack, onImported)
+                yaLaTienes == false -> NavegadorImportar(current, onBack, onImported)
                 else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
         }
@@ -162,7 +162,8 @@ private fun AskForLink(onOpen: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Pega el enlace de una ruta", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Abrirás la página de la ruta en el navegador, descargarás allí el GPX y lo importarás en Ivaruta con un toque.",
+            "Se abrirá la página de la ruta. Inicia sesión si te lo pide y pulsa «Descargar» → GPX: Ivaruta lo importará solo. " +
+                "Si esa web no deja descargarlo aquí, Ivaruta te llevará a Chrome con la descarga abierta.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
@@ -191,81 +192,25 @@ private fun AskForLink(onOpen: (String) -> Unit) {
 }
 
 /**
- * Importar con el navegador del móvil: la ruta se abre en Chrome (con tu sesión y sus comprobaciones normales),
- * descargas allí el GPX y luego lo eliges aquí con un toque (o pulsas «Abrir» en la notificación de la descarga).
+ * Abre la dirección en un navegador de verdad (Chrome si está instalado) y no en la app de esa web:
+ * desde la app de la web no se puede descargar el GPX.
  */
-@Composable
-private fun OpcionesImportar(url: String, onBack: () -> Unit, onImported: (Long) -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val rutaId = remember(url) { EnlacesRuta.trailId(url) }
-    var abierta by rememberSaveable { mutableStateOf(false) }
-    var integrado by rememberSaveable { mutableStateOf(false) }
-    var importando by remember { mutableStateOf(false) }
-
-    if (integrado) { NavegadorImportar(url, onBack, onImported); return }
-
-    val elegir = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            importando = true
-            try {
-                val bytes = withContext(Dispatchers.IO) {
-                    ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("No se pudo abrir el archivo")
-                }
-                val id = importGpxBytes(ctx, bytes)
-                HistorialImportadas.save(ctx, rutaId, id)
-                Toast.makeText(ctx, "Ruta importada", Toast.LENGTH_SHORT).show()
-                onImported(id)
-            } catch (e: Exception) {
-                Toast.makeText(ctx, e.message ?: "No se pudo importar", Toast.LENGTH_LONG).show()
-            } finally { importando = false }
-        }
-    }
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("1. Descarga el GPX en el navegador", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Se abrirá la página de la ruta en tu navegador. Inicia sesión si te lo pide, pulsa «Descargar» y elige el formato GPX.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Button(onClick = {
-            abierta = true
-            abrirEnNavegador(ctx, EnlacesRuta.startUrl(url))
-        }, modifier = Modifier.fillMaxWidth()) { Text("Abrir la ruta en el navegador") }
-
-        Text("2. Impórtalo en Ivaruta", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Pulsa «Abrir» en el aviso de descarga y elige Ivaruta, o usa este botón y elige el archivo en Descargas.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (abierta) {
-            Button(onClick = { elegir.launch(arrayOf("*/*")) }, enabled = !importando, modifier = Modifier.fillMaxWidth()) {
-                Text(if (importando) "Importando…" else "Ya lo he descargado: elegir el GPX")
-            }
-        } else {
-            androidx.compose.material3.OutlinedButton(onClick = { elegir.launch(arrayOf("*/*")) }, enabled = !importando, modifier = Modifier.fillMaxWidth()) {
-                Text("Elegir un GPX descargado")
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        androidx.compose.material3.TextButton(onClick = { integrado = true }) {
-            Text("Probar con el navegador integrado (no funciona en todas las webs)")
-        }
-    }
-}
-
-/** Abre la página en el navegador del móvil: pestaña de Chrome dentro de la app si se puede; si no, el navegador normal. */
 private fun abrirEnNavegador(ctx: Context, url: String) {
     val uri = Uri.parse(url)
-    runCatching {
-        androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(ctx, uri)
-    }.onFailure {
-        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
-            .onFailure { Toast.makeText(ctx, "No hay ningún navegador instalado", Toast.LENGTH_LONG).show() }
-    }
+    val pm = ctx.packageManager
+    // Navegadores instalados: los que abren una web cualquiera
+    val prueba = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+        .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+    val navegadores = pm.queryIntentActivities(prueba, android.content.pm.PackageManager.MATCH_ALL)
+        .map { it.activityInfo.packageName }.distinct()
+    val porDefecto = pm.resolveActivity(prueba, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    val paquete = listOf("com.android.chrome", porDefecto).firstOrNull { it != null && it in navegadores } ?: navegadores.firstOrNull()
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+        .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (paquete != null) intent.setPackage(paquete)
+    runCatching { ctx.startActivity(intent) }
+        .onFailure { Toast.makeText(ctx, "No hay ningún navegador instalado", Toast.LENGTH_LONG).show() }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -294,6 +239,19 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
     }
 
     val rutaId = remember(url) { EnlacesRuta.trailId(url) }
+    /** Ya se ha mandado al usuario a Chrome: se muestra el botón para elegir el GPX descargado */
+    var enChrome by rememberSaveable { mutableStateOf(false) }
+
+    fun irAChrome(motivo: String) {
+        if (state.done) return
+        val destino = state.downloadPage ?: web.url?.takeIf { it.startsWith("http") } ?: EnlacesRuta.startUrl(url)
+        state.log("plan B → navegador: ${corta(destino)} ($motivo)")
+        state.watchStart = 0
+        importing = false
+        enChrome = true
+        Toast.makeText(ctx, "Aquí no se ha podido descargar: descárgala en Chrome y vuelve", Toast.LENGTH_LONG).show()
+        abrirEnNavegador(ctx, destino)
+    }
 
     fun handleBytes(bytes: ByteArray) {
         if (state.done) return
@@ -323,8 +281,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
             } catch (e: Exception) {
                 importing = false
                 state.log("descarga desde la app: ${e.message}")
-                state.watchStart = 0
-                errorText = "La web no ha entregado el archivo a Ivaruta (${e.message})."
+                irAChrome("la web no ha entregado el archivo")
             }
         }
     }
@@ -352,6 +309,15 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 }
             }
 
+            /** La página tiene un enlace a la descarga de la ruta (o es esa página) */
+            @JavascriptInterface
+            fun downloadPage(pageUrl: String) {
+                if (pageUrl.startsWith("http") && state.downloadPage != pageUrl) {
+                    state.downloadPage = pageUrl
+                    state.log("página de descarga: ${corta(pageUrl)}")
+                }
+            }
+
             @JavascriptInterface
             fun notAFile() { state.awaitingData = false; web.post { importing = false } }
 
@@ -363,9 +329,8 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 web.post {
                     importing = false
                     if (html.trim().length < 300) {
-                        // Respuesta vacía: en vez de dejar la pantalla en blanco, se avisa con el plan B
-                        state.watchStart = 0
-                        errorText = "La web ha respondido con una página vacía al pulsar «Descarga»."
+                        // Respuesta vacía: la web no entrega aquí el archivo → se descarga en Chrome
+                        irAChrome("respuesta vacía al descargar")
                     } else {
                         state.watchStart = System.currentTimeMillis()
                         web.loadDataWithBaseURL(pageUrl, html, "text/html", "utf-8", pageUrl)
@@ -381,12 +346,25 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 web.post {
                     importing = false
                     if (pending != null) nativeDownload(pending, web.settings.userAgentString, web.url)
-                    else { state.log("fallo: $message"); state.watchStart = 0; errorText = "No se pudo descargar: $message" }
+                    else { state.log("fallo: $message"); irAChrome(message) }
                 }
             }
         }, "MaprogBridge")
 
         web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val u = request?.url ?: return false
+                if (u.scheme == "http" || u.scheme == "https") return false
+                // La web intenta abrir su propia app: se queda en el navegador integrado
+                if (u.scheme == "intent") {
+                    val alternativa = runCatching { android.content.Intent.parseUri(u.toString(), android.content.Intent.URI_INTENT_SCHEME) }
+                        .getOrNull()?.getStringExtra("browser_fallback_url")
+                    if (alternativa != null && alternativa.startsWith("http")) { view?.loadUrl(alternativa); return true }
+                }
+                state.log("la web quería abrir otra app (${u.scheme}:): se sigue en el navegador")
+                return true
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 state.log("página cargada: ${corta(url)}")
                 view?.evaluateJavascript(CAPTURE_SCRIPT, null)
@@ -427,15 +405,38 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
             kotlinx.coroutines.delay(1000)
             val inicio = state.watchStart
             if (inicio > 0 && !state.done && errorText == null && System.currentTimeMillis() - inicio > 20_000) {
-                state.watchStart = 0
-                importing = false
                 state.log("20 s sin recibir la ruta")
-                errorText = "La ruta no ha llegado a Ivaruta."
+                irAChrome("20 s sin recibir la ruta")
             }
         }
     }
 
+    val elegir = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = runCatching {
+                withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
+            }.getOrNull()
+            if (bytes == null) Toast.makeText(ctx, "No se pudo abrir el archivo", Toast.LENGTH_LONG).show() else handleBytes(bytes)
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
+        if (enChrome) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Descarga el GPX en Chrome. Luego pulsa «Abrir» en el aviso de descarga y elige Ivaruta, o usa este botón:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { elegir.launch(arrayOf("*/*")) }) { Text("Elegir el GPX descargado") }
+                    androidx.compose.material3.TextButton(onClick = { irAChrome("pulsado de nuevo") }) { Text("Abrir Chrome") }
+                }
+            }
+        }
         Surface(color = MaterialTheme.colorScheme.primaryContainer) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -470,9 +471,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                         androidx.compose.material3.TextButton(onClick = {
                             errorText = null
                             // Plan B: la misma ruta en el navegador del móvil; el GPX descargado se abre con Maprog
-                            runCatching {
-                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(EnlacesRuta.startUrl(url))))
-                            }
+                            irAChrome("pulsado «Abrir en Chrome»")
                         }) { Text("Abrir en Chrome") }
                     },
                     dismissButton = {
@@ -502,6 +501,8 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
 private class BrowserState {
     @Volatile var awaitingData = false
     @Volatile var pendingUrl: String? = null
+    /** Página de descarga de la ruta (donde se elige el GPX); es el enlace que se abre en Chrome si aquí no se puede */
+    @Volatile var downloadPage: String? = null
     /** Ya se ha importado la ruta (para no importarla dos veces) */
     @Volatile var done = false
     /** Desde que se ha visto una página de descarga, se vigila cualquier petición por si trae el archivo */
@@ -548,12 +549,69 @@ private const val CAPTURE_SCRIPT = """
     fr.onload = function () { MaprogBridge.deliver(String(fr.result).split(',')[1] || ''); };
     fr.readAsDataURL(b);
   }
+  // ¿Esta página es (o enlaza a) la descarga de la ruta? Se guarda para abrirla en Chrome si hace falta
+  try {
+    if (/download|descarg/i.test(location.pathname) && document.querySelector('form')) {
+      MaprogBridge.downloadPage(location.href);
+    } else {
+      var enlace = [].slice.call(document.querySelectorAll('a[href]')).map(function (a) { return a.href; })
+        .filter(function (h) { return /^https?:/.test(h) && /download|descarg/i.test(h.split('#')[0]) && /[?&]id=\d+/.test(h); })[0];
+      if (enlace) MaprogBridge.downloadPage(enlace);
+    }
+  } catch (x) {}
   window.__maprogFetch = function (url) {
     fetch(url, { credentials: 'include' })
       .then(entregar)
       .then(function (b) { if (b) leer(b); else MaprogBridge.fail('no es un archivo'); })
       .catch(function (e) { MaprogBridge.fail(String(e)); });
   };
+  // Al pulsar «Descargar», el formulario se envía UNA vez desde la página (misma sesión, mismos datos
+  // y misma codificación que el navegador). Si la web entrega el archivo, se importa; si no, se pasa a Chrome.
+  var envioOriginal = HTMLFormElement.prototype.submit;
+  function capturar(f, submitter) {
+    if (!f || f.__maprogPass) return false;
+    var act = f.getAttribute('action') || location.href;
+    if (!/download|descarg|tofile/i.test(act)) return false;
+    var fd;
+    try { fd = new FormData(f, submitter); } catch (x) {
+      fd = new FormData(f);
+      if (submitter && submitter.name) fd.append(submitter.name, submitter.value);
+    }
+    var metodo = (f.getAttribute('method') || 'GET').toUpperCase();
+    var enctype = (f.getAttribute('enctype') || '').toLowerCase();
+    var url = new URL(act, location.href);
+    var opciones = { method: metodo, credentials: 'include' };
+    if (metodo === 'GET') fd.forEach(function (v, k) { url.searchParams.append(k, v); });
+    else if (enctype === 'multipart/form-data') opciones.body = fd;
+    else {
+      var p = new URLSearchParams();
+      fd.forEach(function (v, k) { if (typeof v === 'string') p.append(k, v); });
+      opciones.body = p; // application/x-www-form-urlencoded, como un envío normal
+    }
+    MaprogBridge.downloadPage(location.href);
+    MaprogBridge.started();
+    var claves = []; fd.forEach(function (v, k) { claves.push(k); });
+    MaprogBridge.trace('formulario ' + metodo + ' ' + url.pathname + ' (' + claves.join(',') + ')');
+    fetch(url.toString(), opciones)
+      .then(function (resp) {
+        var ct = resp.headers.get('content-type') || '';
+        var cd = resp.headers.get('content-disposition') || '';
+        MaprogBridge.trace('respuesta ' + resp.status + ' ' + ct + ' ' + cd);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        if (/text\/html/i.test(ct) && !/attachment/i.test(cd)) {
+          return resp.text().then(function (html) { MaprogBridge.showPage(resp.url, html); });
+        }
+        return resp.blob().then(leer);
+      })
+      .catch(function (err) { MaprogBridge.fail(String(err)); });
+    return true;
+  }
+  HTMLFormElement.prototype.submit = function () {
+    if (!capturar(this, null)) return envioOriginal.call(this);
+  };
+  document.addEventListener('submit', function (e) {
+    if (capturar(e.target, e.submitter)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 })();
 """
 
