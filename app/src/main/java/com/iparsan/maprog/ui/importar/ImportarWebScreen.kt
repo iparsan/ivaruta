@@ -241,6 +241,9 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
     val rutaId = remember(url) { EnlacesRuta.trailId(url) }
     /** Ya se ha mandado al usuario a Chrome: se muestra el botón para elegir el GPX descargado */
     var enChrome by rememberSaveable { mutableStateOf(false) }
+    /** Momento en que se abrió Chrome: se importará el GPX que aparezca en Descargas a partir de entonces */
+    var chromeDesde by rememberSaveable { mutableStateOf(0L) }
+    var accesoDescargas by remember { mutableStateOf(tieneAccesoDescargas(ctx)) }
 
     fun irAChrome(motivo: String) {
         if (state.done) return
@@ -249,6 +252,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
         state.watchStart = 0
         importing = false
         enChrome = true
+        if (chromeDesde == 0L) chromeDesde = System.currentTimeMillis()
         Toast.makeText(ctx, "Aquí no se ha podido descargar: descárgala en Chrome y vuelve", Toast.LENGTH_LONG).show()
         abrirEnNavegador(ctx, destino)
     }
@@ -309,7 +313,18 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 }
             }
 
-            /** La página tiene un enlace a la descarga de la ruta (o es esa página) */
+            /** La página de la ruta enlaza a su descarga: se va directamente a ella (una sola vez) */
+            @JavascriptInterface
+            fun downloadLink(link: String) {
+                if (!link.startsWith("http")) return
+                if (state.downloadPage == null) state.downloadPage = link
+                if (state.autoSalto || state.done) return
+                state.autoSalto = true
+                state.log("salto directo a la descarga: ${corta(link)}")
+                web.post { web.loadUrl(link) }
+            }
+
+            /** Esta página es la de descarga de la ruta */
             @JavascriptInterface
             fun downloadPage(pageUrl: String) {
                 if (pageUrl.startsWith("http") && state.downloadPage != pageUrl) {
@@ -411,6 +426,39 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
         }
     }
 
+    fun buscarEnDescargas() {
+        if (!enChrome || state.done || chromeDesde == 0L || !tieneAccesoDescargas(ctx)) return
+        scope.launch {
+            val f = withContext(Dispatchers.IO) { gpxNuevoEnDescargas(chromeDesde - 15_000, state.probados) } ?: return@launch
+            state.probados.add(f.path)
+            state.log("GPX encontrado en Descargas: ${f.name}")
+            val bytes = runCatching { withContext(Dispatchers.IO) { f.readBytes() } }.getOrNull() ?: return@launch
+            handleBytes(bytes)
+        }
+    }
+
+    // Al volver de Chrome (y mientras estás aquí), se mira si ya está el GPX en Descargas
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                accesoDescargas = tieneAccesoDescargas(ctx)
+                buscarEnDescargas()
+            }
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    LaunchedEffect(enChrome, accesoDescargas) {
+        while (enChrome && accesoDescargas && !state.done) {
+            buscarEnDescargas()
+            kotlinx.coroutines.delay(3000)
+        }
+    }
+    val pedirLectura = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { ok -> accesoDescargas = ok; if (ok) buscarEnDescargas() }
+
     val elegir = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -427,10 +475,14 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
         if (enChrome) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "Descarga el GPX en Chrome. Luego pulsa «Abrir» en el aviso de descarga y elige Ivaruta, o usa este botón:",
+                    if (accesoDescargas) "Descarga el GPX en Chrome y vuelve: Ivaruta lo importará solo en cuanto aparezca en Descargas."
+                    else "Descarga el GPX en Chrome. Para que Ivaruta lo importe solo al volver, permite que lea la carpeta Descargas:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
+                if (!accesoDescargas) Button(onClick = { pedirAccesoDescargas(ctx) { pedirLectura.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) } }) {
+                    Text("Importar automáticamente")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { elegir.launch(arrayOf("*/*")) }) { Text("Elegir el GPX descargado") }
                     androidx.compose.material3.TextButton(onClick = { irAChrome("pulsado de nuevo") }) { Text("Abrir Chrome") }
@@ -503,6 +555,10 @@ private class BrowserState {
     @Volatile var pendingUrl: String? = null
     /** Página de descarga de la ruta (donde se elige el GPX); es el enlace que se abre en Chrome si aquí no se puede */
     @Volatile var downloadPage: String? = null
+    /** Ya se ha saltado solo a la página de descarga (una vez) */
+    @Volatile var autoSalto = false
+    /** Archivos de Descargas ya probados (para no repetir) */
+    val probados = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** Ya se ha importado la ruta (para no importarla dos veces) */
     @Volatile var done = false
     /** Desde que se ha visto una página de descarga, se vigila cualquier petición por si trae el archivo */
@@ -556,7 +612,7 @@ private const val CAPTURE_SCRIPT = """
     } else {
       var enlace = [].slice.call(document.querySelectorAll('a[href]')).map(function (a) { return a.href; })
         .filter(function (h) { return /^https?:/.test(h) && /download|descarg/i.test(h.split('#')[0]) && /[?&]id=\d+/.test(h); })[0];
-      if (enlace) MaprogBridge.downloadPage(enlace);
+      if (enlace) MaprogBridge.downloadLink(enlace);
     }
   } catch (x) {}
   window.__maprogFetch = function (url) {
@@ -652,4 +708,33 @@ private suspend fun importGpxBytes(ctx: Context, data: ByteArray): Long {
         file
     }
     return MaprogApp.instance.repo.importGpx(Uri.fromFile(gpx))
+}
+
+/** ¿Puede Ivaruta leer la carpeta Descargas? (para importar solo el GPX bajado con Chrome) */
+private fun tieneAccesoDescargas(ctx: Context): Boolean =
+    if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
+    else androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+
+/** Pide el permiso: en Android 11+ se abre el ajuste «Acceso a todos los archivos» de Ivaruta. */
+private fun pedirAccesoDescargas(ctx: Context, pedirLecturaClasica: () -> Unit) {
+    if (android.os.Build.VERSION.SDK_INT >= 30) {
+        Toast.makeText(ctx, "Activa «Permitir acceso a todos los archivos» y vuelve atrás", Toast.LENGTH_LONG).show()
+        val app = android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName))
+        runCatching { ctx.startActivity(app) }.onFailure {
+            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+        }
+    } else pedirLecturaClasica()
+}
+
+/** El GPX (o ZIP) más reciente de Descargas creado después de [desde] que aún no se haya probado. */
+private fun gpxNuevoEnDescargas(desde: Long, probados: Set<String>): File? {
+    val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+    val archivos = runCatching { dir.listFiles()?.toList() }.getOrNull() ?: return null
+    return archivos
+        .filter { it.isFile && it.lastModified() >= desde && it.path !in probados }
+        .filter { it.name.endsWith(".gpx", true) || it.name.endsWith(".zip", true) }
+        // Que haya terminado de bajar: tamaño estable y sin extensión temporal
+        .filter { it.length() > 0 && !it.name.endsWith(".crdownload", true) }
+        .maxByOrNull { it.lastModified() }
 }
