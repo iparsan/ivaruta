@@ -148,7 +148,7 @@ fun ImportarWebScreen(initialUrl: String?, onBack: () -> Unit, onImported: (Long
             }
             when {
                 current == null -> AskForLink(onOpen = { url = it })
-                yaLaTienes == false -> NavegadorImportar(current, onBack, onImported)
+                yaLaTienes == false -> OpcionesImportar(current, onBack, onImported)
                 else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
         }
@@ -162,12 +162,11 @@ private fun AskForLink(onOpen: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Pega el enlace de una ruta", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Se abrirá la página de la ruta. Si la web lo pide, inicia sesión con tu cuenta y pulsa «Descargar» → GPX: " +
-                "Maprog importará el archivo automáticamente.",
+            "Abrirás la página de la ruta en el navegador, descargarás allí el GPX y lo importarás en Ivaruta con un toque.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            "Consejo: desde otra app de rutas también puedes pulsar «Compartir» en una ruta y elegir Maprog.",
+            "Consejo: desde otra app de rutas también puedes pulsar «Compartir» en una ruta y elegir Ivaruta.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -188,6 +187,84 @@ private fun AskForLink(onOpen: (String) -> Unit) {
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Abrir la ruta") }
+    }
+}
+
+/**
+ * Importar con el navegador del móvil: la ruta se abre en Chrome (con tu sesión y sus comprobaciones normales),
+ * descargas allí el GPX y luego lo eliges aquí con un toque (o pulsas «Abrir» en la notificación de la descarga).
+ */
+@Composable
+private fun OpcionesImportar(url: String, onBack: () -> Unit, onImported: (Long) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val rutaId = remember(url) { EnlacesRuta.trailId(url) }
+    var abierta by rememberSaveable { mutableStateOf(false) }
+    var integrado by rememberSaveable { mutableStateOf(false) }
+    var importando by remember { mutableStateOf(false) }
+
+    if (integrado) { NavegadorImportar(url, onBack, onImported); return }
+
+    val elegir = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importando = true
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("No se pudo abrir el archivo")
+                }
+                val id = importGpxBytes(ctx, bytes)
+                HistorialImportadas.save(ctx, rutaId, id)
+                Toast.makeText(ctx, "Ruta importada", Toast.LENGTH_SHORT).show()
+                onImported(id)
+            } catch (e: Exception) {
+                Toast.makeText(ctx, e.message ?: "No se pudo importar", Toast.LENGTH_LONG).show()
+            } finally { importando = false }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("1. Descarga el GPX en el navegador", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Se abrirá la página de la ruta en tu navegador. Inicia sesión si te lo pide, pulsa «Descargar» y elige el formato GPX.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(onClick = {
+            abierta = true
+            abrirEnNavegador(ctx, EnlacesRuta.startUrl(url))
+        }, modifier = Modifier.fillMaxWidth()) { Text("Abrir la ruta en el navegador") }
+
+        Text("2. Impórtalo en Ivaruta", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Pulsa «Abrir» en el aviso de descarga y elige Ivaruta, o usa este botón y elige el archivo en Descargas.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (abierta) {
+            Button(onClick = { elegir.launch(arrayOf("*/*")) }, enabled = !importando, modifier = Modifier.fillMaxWidth()) {
+                Text(if (importando) "Importando…" else "Ya lo he descargado: elegir el GPX")
+            }
+        } else {
+            androidx.compose.material3.OutlinedButton(onClick = { elegir.launch(arrayOf("*/*")) }, enabled = !importando, modifier = Modifier.fillMaxWidth()) {
+                Text("Elegir un GPX descargado")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.TextButton(onClick = { integrado = true }) {
+            Text("Probar con el navegador integrado (no funciona en todas las webs)")
+        }
+    }
+}
+
+/** Abre la página en el navegador del móvil: pestaña de Chrome dentro de la app si se puede; si no, el navegador normal. */
+private fun abrirEnNavegador(ctx: Context, url: String) {
+    val uri = Uri.parse(url)
+    runCatching {
+        androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(ctx, uri)
+    }.onFailure {
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+            .onFailure { Toast.makeText(ctx, "No hay ningún navegador instalado", Toast.LENGTH_LONG).show() }
     }
 }
 
@@ -247,7 +324,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 importing = false
                 state.log("descarga desde la app: ${e.message}")
                 state.watchStart = 0
-                errorText = "La web no ha entregado el archivo a Maprog (${e.message})."
+                errorText = "La web no ha entregado el archivo a Ivaruta (${e.message})."
             }
         }
     }
@@ -314,35 +391,6 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 state.log("página cargada: ${corta(url)}")
                 view?.evaluateJavascript(CAPTURE_SCRIPT, null)
             }
-
-            /**
-             * Algunas webs entregan el archivo una sola vez: si el navegador lo pidiera y luego Maprog lo pidiera otra vez,
-             * la segunda petición da «403». Por eso Maprog hace él mismo esa única petición (con la sesión del usuario):
-             * si la respuesta es un archivo, se queda con él y lo importa; si es una página normal, deja que la cargue el navegador.
-             */
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                val req = request ?: return null
-                if (state.done || !req.method.equals("GET", true)) return null
-                val u = req.url.toString()
-                if (!u.startsWith("http")) return null
-                if (EstaticoRegex.containsMatchIn(u.substringBefore('?'))) return null
-                // Solo navegaciones (páginas y descargas) o direcciones con pinta de archivo; nunca peticiones internas de la web
-                val accept = req.requestHeaders["Accept"] ?: req.requestHeaders["accept"] ?: ""
-                val navegacion = req.isForMainFrame || accept.contains("text/html")
-                if (!navegacion && !PosibleArchivo.containsMatchIn(u)) return null
-                state.lastStep = "petición ${corta(u)}"
-                val r = fetchOnce(u, req.requestHeaders)
-                if (r == null) { state.lastStep = "sin conexión con ${req.url.host}"; return null }
-                state.log("  → ${r.code} ${r.contentType.substringBefore(';')} ${r.bytes.size} B${if (r.isFile) " (ARCHIVO)" else ""}${if (r.finalUrl != u) " → " + corta(r.finalUrl) else ""}")
-                if (r.isFile) {
-                    state.lastStep = "archivo recibido"
-                    web.post { handleBytes(r.bytes) }
-                    return htmlResponse(PAGINA_IMPORTANDO)
-                }
-                // IMPORTANTE: lo que Maprog ya ha pedido se le entrega tal cual al navegador.
-                // Si el navegador lo volviera a pedir, la web (si usa enlaces de un solo uso) respondería «403».
-                return r.toWebResponse(u, navegacion)
-            }
         }
 
         web.setDownloadListener { dlUrl, _, disposition, mime, length ->
@@ -382,7 +430,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 state.watchStart = 0
                 importing = false
                 state.log("20 s sin recibir la ruta")
-                errorText = "La ruta no ha llegado a Maprog."
+                errorText = "La ruta no ha llegado a Ivaruta."
             }
         }
     }
@@ -391,7 +439,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
         Surface(color = MaterialTheme.colorScheme.primaryContainer) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Inicia sesión si te lo pide y pulsa «Descargar» → formato GPX. Maprog lo importará solo.",
+                    "Inicia sesión si te lo pide y pulsa «Descargar» → formato GPX. Ivaruta lo importará solo.",
                     Modifier.weight(1f).padding(10.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -410,7 +458,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                         Column(Modifier.verticalScroll(rememberScrollState())) {
                             Text(msg)
                             Spacer(Modifier.height(8.dp))
-                            Text("Plan B: pulsa «Abrir en Chrome», descarga allí el GPX y, al abrir el archivo descargado, elige Maprog: se importará igual.")
+                            Text("Plan B: pulsa «Abrir en Chrome», descarga allí el GPX y, al abrir el archivo descargado, elige Ivaruta: se importará igual.")
                             Spacer(Modifier.height(10.dp))
                             Text("Registro (mándaselo a quien mantiene la app):", style = MaterialTheme.typography.labelMedium)
                             androidx.compose.foundation.text.selection.SelectionContainer {
@@ -431,7 +479,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                         Row {
                             androidx.compose.material3.TextButton(onClick = {
                                 val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Registro Maprog", state.logText()))
+                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Registro Ivaruta", state.logText()))
                                 Toast.makeText(ctx, "Registro copiado", Toast.LENGTH_SHORT).show()
                             }) { Text("Copiar registro") }
                             androidx.compose.material3.TextButton(onClick = { errorText = null }) { Text("Cerrar") }
@@ -506,135 +554,8 @@ private const val CAPTURE_SCRIPT = """
       .then(function (b) { if (b) leer(b); else MaprogBridge.fail('no es un archivo'); })
       .catch(function (e) { MaprogBridge.fail(String(e)); });
   };
-  // El formulario «Descarga» de la web se envía una sola vez, con fetch:
-  //  - si la respuesta es el archivo, se entrega a Maprog;
-  //  - si es una página, Maprog la carga en el navegador tal cual (sin volver a enviar el formulario),
-  //    y si esa página pide luego el archivo, Maprog lo recoge en esa petición (shouldInterceptRequest).
-  var envioOriginal = HTMLFormElement.prototype.submit;
-  function capturar(f, submitter) {
-    if (!f || f.__maprogPass) return false;
-    var act = f.getAttribute('action') || location.href;
-    if (!/download|descarg/i.test(act + ' ' + location.href)) return false;
-    var fd;
-    try { fd = new FormData(f, submitter); } catch (x) {
-      fd = new FormData(f);
-      if (submitter && submitter.name) fd.append(submitter.name, submitter.value);
-    }
-    var metodo = (f.getAttribute('method') || 'GET').toUpperCase();
-    var url = new URL(act, location.href);
-    var opciones = { method: metodo, credentials: 'include' };
-    if (metodo === 'GET') fd.forEach(function (v, k) { url.searchParams.append(k, v); }); else opciones.body = fd;
-    MaprogBridge.started();
-    MaprogBridge.trace('formulario ' + metodo + ' ' + url.pathname + ' (' + [].slice.call(fd.keys ? fd.keys() : []).join(',') + ')');
-    fetch(url.toString(), opciones)
-      .then(function (resp) {
-        var ct = resp.headers.get('content-type') || '';
-        var cd = resp.headers.get('content-disposition') || '';
-        MaprogBridge.trace('respuesta ' + resp.status + ' ' + ct + ' ' + cd + (resp.redirected ? ' redirigida a ' + resp.url.split('?')[0] : ''));
-        if (/text\/html/i.test(ct) && !/attachment/i.test(cd)) {
-          return resp.text().then(function (html) { MaprogBridge.showPage(resp.url, html); });
-        }
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        return resp.blob().then(leer);
-      })
-      .catch(function (err) { MaprogBridge.fail(String(err)); });
-    return true;
-  }
-  HTMLFormElement.prototype.submit = function () {
-    if (!capturar(this, null)) return envioOriginal.call(this);
-  };
-  document.addEventListener('submit', function (e) {
-    if (capturar(e.target, e.submitter)) { e.preventDefault(); e.stopImmediatePropagation(); }
-  }, true);
 })();
 """
-
-/** URLs que pueden ser el archivo aunque no sean una navegación (descargas lanzadas por la página). */
-private val PosibleArchivo = Regex("""(download|descarg|tofile|export|/file|\.gpx|\.kml|\.kmz|\.zip|\.fit|\.tcx)""", RegexOption.IGNORE_CASE)
-private val EstaticoRegex = Regex("""\.(js|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|mp4|json)$""", RegexOption.IGNORE_CASE)
-
-private const val PAGINA_IMPORTANDO = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;color:#1b5e20;text-align:center}</style>
-</head><body><div><div style="font-size:48px">✓</div><p>Ruta recibida.<br>Abriéndola en Maprog…</p></div></body></html>"""
-
-private class Respuesta(
-    val isFile: Boolean,
-    val bytes: ByteArray,
-    val code: Int = 200,
-    val reason: String = "OK",
-    val contentType: String = "",
-    val headers: Map<String, String> = emptyMap(),
-    val finalUrl: String = "",
-) {
-    /** Respuesta para el navegador integrado, idéntica a la del servidor (sin repetir la petición). */
-    fun toWebResponse(pedida: String, navegacion: Boolean): WebResourceResponse {
-        // Si hubo redirección a otra página, el navegador va allí (la página de destino sí se puede pedir de nuevo)
-        if (navegacion && finalUrl.isNotEmpty() && finalUrl != pedida && contentType.contains("html")) {
-            val destino = org.json.JSONObject.quote(finalUrl)
-            return htmlResponse("<!doctype html><script>location.replace($destino)</script>")
-        }
-        val mime = contentType.substringBefore(';').trim().ifEmpty { "application/octet-stream" }
-        val charset = Regex("charset=([^;]+)", RegexOption.IGNORE_CASE).find(contentType)?.groupValues?.get(1)?.trim('"', ' ')
-        val estado = if (code in 300..399 || code < 100) 200 else code
-        return WebResourceResponse(mime, charset, estado, reason.ifBlank { "OK" }, headers, ByteArrayInputStream(bytes))
-    }
-}
-
-private fun htmlResponse(html: String) =
-    WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
-
-/** Cabeceras que no se pasan al navegador: la conexión ya ha descomprimido el contenido y las cookies se guardan aparte. */
-private val CabecerasQuitadas = setOf("content-encoding", "content-length", "transfer-encoding", "set-cookie", "connection")
-
-/**
- * Hace la petición con la sesión del navegador integrado (cookies y cabeceras de la propia página),
- * sigue las redirecciones guardando las cookies de cada paso y devuelve la respuesta completa.
- * Devuelve null solo si no hay conexión (y entonces el navegador la hace por su cuenta).
- */
-private fun fetchOnce(url: String, headers: Map<String, String>): Respuesta? = runCatching {
-    val cm = CookieManager.getInstance()
-    var actual = url
-    repeat(8) {
-        val conn = URL(actual).openConnection() as HttpURLConnection
-        conn.instanceFollowRedirects = false
-        conn.connectTimeout = 20_000
-        conn.readTimeout = 60_000 // algunas webs tardan unos segundos en preparar el archivo
-        // Se copian las cabeceras del navegador (salvo cookies y compresión, que gestiona la conexión)
-        headers.forEach { (k, v) ->
-            if (!k.equals("Cookie", true) && !k.equals("Accept-Encoding", true) && !k.equals("Range", true)) conn.setRequestProperty(k, v)
-        }
-        cm.getCookie(actual)?.let { conn.setRequestProperty("Cookie", it) }
-        try {
-            val code = conn.responseCode
-            conn.headerFields.filterKeys { it != null && it.equals("Set-Cookie", true) }.values.flatten()
-                .forEach { cm.setCookie(actual, it) }
-            cm.flush()
-            val location = conn.getHeaderField("Location")
-            if (code in 300..399 && location != null) {
-                actual = URL(URL(actual), location).toString()
-                return@repeat
-            }
-            val ct = conn.contentType.orEmpty()
-            val ctl = ct.lowercase()
-            val cd = conn.getHeaderField("Content-Disposition").orEmpty().lowercase()
-            val body = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
-            val inicio = String(body, 0, minOf(body.size, 400), Charsets.UTF_8)
-            val esArchivo = code in 200..299 && (
-                cd.contains("attachment") || cd.contains(".gpx") || cd.contains(".zip") ||
-                    ctl.contains("gpx") || ctl.contains("zip") || ctl.contains("octet-stream") ||
-                    (!ctl.contains("html") && (inicio.contains("<gpx", true) ||
-                        (body.size > 2 && body[0] == 'P'.code.toByte() && body[1] == 'K'.code.toByte())))
-                )
-            val hs = conn.headerFields.filterKeys { it != null && it.lowercase() !in CabecerasQuitadas }
-                .mapValues { it.value.joinToString(", ") }
-                .mapKeys { it.key!! }
-            return@runCatching Respuesta(esArchivo, body, code, conn.responseMessage ?: "OK", ct, hs, actual)
-        } finally {
-            conn.disconnect()
-        }
-    }
-    null
-}.getOrNull()
 
 /** Descarga el archivo con la misma sesión (cookies) del navegador integrado. */
 private suspend fun download(url: String, userAgent: String?, referer: String?): ByteArray = withContext(Dispatchers.IO) {
