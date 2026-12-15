@@ -2,7 +2,7 @@
    Ivaruta para iPhone (web app instalable, PWA)
    Misma cuenta y mismas rutas que la app Android: usa el mismo
    proyecto de Supabase (supabase/schema.sql).
-   Licencia GPL-3.0 · © iparsan
+   Licencia GPL-3.0 · © ivarrado
    ========================================================= */
 'use strict';
 
@@ -1155,7 +1155,7 @@ async function renderProfile() {
       const tag = t.origin === 'saved' ? '💾 Guardada' : t.remoteId ? '☁️ Subida' : t.pending ? '⏳ Pendiente de subir' : '📱 Solo en el iPhone';
       return `<div class="card trail" data-local="${esc(t.id)}"><div class="em">${a[2]}</div><div style="flex:1;min-width:0"><div class="t">${esc(t.name)}</div><div class="s">${tag} · ${Fmt.date(t.createdAt)}</div><div class="m"><span>📏 ${Fmt.km(s.distanceM)}</span><span>⬆ ${Fmt.m(s.elevGainM)}</span>${s.totalTimeS ? `<span>⏱ ${Fmt.hm(s.totalTimeS)}</span>` : ''}</div></div></div>`;
     }).join('') : '<div class="empty" style="padding:20px">Aún no hay rutas. Graba una o guárdala desde Explora.</div>'}</div>
-    <div class="sec muted" style="font-size:12px">Ivaruta ${VERSION} para iPhone · Software libre (GPL-3.0) · <a href="https://github.com/iparsan/maprog" target="_blank" rel="noopener">Código</a><br>Mapas © OpenStreetMap (ODbL), OpenTopoMap (CC-BY-SA), PNOA © IGN. Altitudes: Copernicus DEM vía Open-Meteo.<br>Proyecto educativo independiente.</div>`;
+    <div class="sec muted" style="font-size:12px">Ivaruta ${VERSION} para iPhone · Software libre (GPL-3.0) · <a href="https://github.com/ivarrado/maprog" target="_blank" rel="noopener">Código</a><br>Mapas © OpenStreetMap (ODbL), OpenTopoMap (CC-BY-SA), PNOA © IGN. Altitudes: Copernicus DEM vía Open-Meteo.<br>Proyecto educativo independiente.</div>`;
   box.innerHTML = html;
 
   $$('[data-local]', box).forEach((c) => { c.onclick = () => openLocalTrail(c.dataset.local); });

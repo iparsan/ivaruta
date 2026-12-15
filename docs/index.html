@@ -146,7 +146,7 @@ footer p{margin:4px 0}
         <h1>Tus rutas,<br><span>sin pagar nada.</span></h1>
         <p class="lead">Descubre, graba, sigue y comparte rutas de senderismo, bici, carrera y montaña. Con los senderos homologados de toda España y mapas que funcionan sin cobertura.</p>
         <div class="btns">
-          <a class="btn pri" href="https://github.com/iparsan/ivaruta/releases/latest/download/Ivaruta.apk">⬇ <span>Descargar para Android<small>Archivo APK · Android 8.0 o superior</small></span></a>
+          <a class="btn pri" href="https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk">⬇ <span>Descargar para Android<small>Archivo APK · Android 8.0 o superior</small></span></a>
           <a class="btn sec" href="ios/">📱 <span>Abrir en iPhone<small>Versión web, sin App Store</small></span></a>
         </div>
         <p class="meta">Gratis · Sin anuncios · Código abierto (GPL-3.0)</p>
@@ -217,7 +217,7 @@ footer p{margin:4px 0}
           <li>Si Android lo pide, permite <b>instalar apps de origen desconocido</b>.</li>
           <li>Pulsa <b>Instalar</b>. Necesitas Android 8.0 o superior.</li>
         </ol>
-        <a class="btn pri" href="https://github.com/iparsan/ivaruta/releases/latest/download/Ivaruta.apk">⬇ Descargar APK</a>
+        <a class="btn pri" href="https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk">⬇ Descargar APK</a>
       </div>
       <div class="box">
         <h3>📱 iPhone</h3>
@@ -258,7 +258,7 @@ footer p{margin:4px 0}
         </ul>
       </div>
     </div>
-    <p style="margin-top:22px"><a href="https://github.com/iparsan/ivaruta#-funciones">Ver el historial completo de versiones →</a></p>
+    <p style="margin-top:22px"><a href="https://github.com/ivarrado/ivaruta#-funciones">Ver el historial completo de versiones →</a></p>
   </div>
 </section>
 
@@ -303,11 +303,11 @@ footer p{margin:4px 0}
         <li><b>Tus datos protegidos.</b> Solo tú puedes editar tus rutas, tus fotos y tus comentarios.</li>
       </ul>
       <div class="tech"><span>Kotlin</span><span>Jetpack Compose</span><span>Room</span><span>osmdroid</span><span>Supabase</span><span>Leaflet</span><span>GitHub Actions</span></div>
-      <p style="margin-top:28px"><a class="btn sec" style="border:1.5px solid var(--line)" href="https://github.com/iparsan/ivaruta">Ver el código en GitHub →</a></p>
+      <p style="margin-top:28px"><a class="btn sec" style="border:1.5px solid var(--line)" href="https://github.com/ivarrado/ivaruta">Ver el código en GitHub →</a></p>
     </div>
     <div class="code" aria-label="Ejemplo de cómo compilar Ivaruta">
       <span class="c"># Compílala tú mismo</span><br>
-      git clone https://github.com/iparsan/ivaruta<br>
+      git clone https://github.com/ivarrado/ivaruta<br>
       cd ivaruta<br>
       ./gradlew assembleDebug<br><br>
       <span class="c"># Cada cambio en main genera</span><br>
@@ -320,7 +320,7 @@ footer p{margin:4px 0}
 <footer>
   <div class="wrap row">
     <div>
-      <p><b style="color:#fff">Ivaruta</b> · Hecho por <a href="https://github.com/iparsan">@iparsan</a>, 2026</p>
+      <p><b style="color:#fff">Ivaruta</b> · Hecho por <a href="https://github.com/ivarrado">@ivarrado</a>, 2026</p>
       <p>Contacto: <a href="mailto:yo@ivarrado.me">yo@ivarrado.me</a></p>
     </div>
     <div style="max-width:520px">
@@ -331,7 +331,7 @@ footer p{margin:4px 0}
 </footer>
 
 <script>
-fetch("https://api.github.com/repos/iparsan/ivaruta/releases/latest").then(r=>r.ok?r.json():null).then(d=>{
+fetch("https://api.github.com/repos/ivarrado/ivaruta/releases/latest").then(r=>r.ok?r.json():null).then(d=>{
   if(!d)return;var a=(d.assets||[]).find(x=>x.name==="Ivaruta.apk");
   if(a){document.getElementById("size").textContent="Ivaruta.apk · "+Math.round(a.size/1048576)+" MB";}
   var f=new Date(d.published_at);if(!isNaN(f)){document.querySelectorAll(".meta").forEach(m=>m.textContent+=" · Actualizada el "+f.toLocaleDateString("es-ES"));}

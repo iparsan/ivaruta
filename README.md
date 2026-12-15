@@ -4,7 +4,7 @@
 
 Es una app hecha desde cero como proyecto de clase. Todo el código es propio y está publicado con licencia GPL-3.0.
 
-> Autor: **[@iparsan](https://github.com/iparsan)** · Proyecto de clase, 2026
+> Autor: **[@ivarrado](https://github.com/ivarrado)** · Proyecto de clase, 2026
 
 ---
 
@@ -85,7 +85,7 @@ La app tiene tres pestañas: **Explora · Grabar ruta · Perfil**.
 ## 🏗️ Arquitectura
 
 ```
-app/src/main/java/com/iparsan/ivaruta/
+app/src/main/java/com/ivarrado/ivaruta/
 ├── IvarutaApp.kt            Inicio: configuración de mapas, base de datos y notificaciones
 ├── data/                   Room (SQLite): rutas, puntos, waypoints y listas · Repo
 ├── recording/              Recorder (estado de la grabación) · RecordingService (GPS)

@@ -36,7 +36,7 @@ class MaprogApp : Application(), ImageLoaderFactory {
      * de donde salen las fotos de los senderos, rechaza (error 403) las peticiones que solo dicen «okhttp».
      */
     override fun newImageLoader(): ImageLoader {
-        val ua = "Maprog/${BuildConfig.VERSION_NAME} (https://github.com/iparsan/maprog)"
+        val ua = "Maprog/${BuildConfig.VERSION_NAME} (https://github.com/ivarrado/maprog)"
         return ImageLoader.Builder(this)
             .okHttpClient {
                 okhttp3.OkHttpClient.Builder()

@@ -150,7 +150,7 @@ object OfflineMaps {
             progress[key] = Progress(0, tiles.size)
             val writer = SqlTileWriter()
             val caducidad = System.currentTimeMillis() + 365L * 24 * 3600 * 1000 // se guardan un año
-            val ua = "Maprog/${BuildConfig.VERSION_NAME} (https://github.com/iparsan/maprog)"
+            val ua = "Maprog/${BuildConfig.VERSION_NAME} (https://github.com/ivarrado/maprog)"
             var hechas = 0; var fallos = 0; var bytes = 0L
             // De 4 en 4 para no saturar el servidor del IGN
             for (bloque in tiles.chunked(4)) {
