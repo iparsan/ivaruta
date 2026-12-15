@@ -4,7 +4,7 @@
 
 Es una app hecha desde cero como proyecto de clase. Todo el código es propio y está publicado con licencia GPL-3.0.
 
-> Autor: **[@ivarrado](https://github.com/ivarrado)** · Proyecto de clase, 2026
+> Web: **[ivaruta.app](https://ivaruta.app)** · Autor: **[@ivarrado](https://github.com/ivarrado)** · Proyecto de clase, 2026
 
 ---
 

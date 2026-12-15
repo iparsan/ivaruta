@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /confirmado.html
+Sitemap: https://ivaruta.app/sitemap.xml
