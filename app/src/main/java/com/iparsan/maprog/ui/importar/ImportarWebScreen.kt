@@ -605,10 +605,37 @@ private const val CAPTURE_SCRIPT = """
     fr.onload = function () { MaprogBridge.deliver(String(fr.result).split(',')[1] || ''); };
     fr.readAsDataURL(b);
   }
+  // En la página de descarga: abre la pestaña «Archivo» (descarga de fichero) y deja elegido el formato GPX.
+  // Solo cambia la pestaña visible; la descarga la sigue pulsando el usuario.
+  function abrirPestanaArchivo() {
+    var intentos = 0;
+    (function probar() {
+      intentos++;
+      var nombres = /^\s*(archivo|fichero|file|gpx)\s*$/i;
+      var pestana = [].slice.call(document.querySelectorAll('[role=tab], .nav a, .nav li, .tabs a, .tabs li, li a, button, a'))
+        .filter(function (el) { return nombres.test(el.textContent || '') && el.offsetParent !== null; })[0];
+      if (pestana && !window.__maprogPestana) {
+        window.__maprogPestana = true;
+        pestana.click();
+        MaprogBridge.trace('pestaña «' + pestana.textContent.trim() + '» abierta');
+      }
+      // Formato GPX preseleccionado si hay un selector o casillas de formato
+      [].slice.call(document.querySelectorAll('select')).forEach(function (sel) {
+        [].slice.call(sel.options).forEach(function (o) {
+          if (/gpx/i.test(o.value + ' ' + o.text) && !sel.__maprogGpx) { sel.value = o.value; sel.__maprogGpx = true; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        });
+      });
+      [].slice.call(document.querySelectorAll('input[type=radio]')).forEach(function (r) {
+        if (/gpx/i.test(r.value) && !r.checked && !r.__maprogGpx) { r.__maprogGpx = true; r.click(); }
+      });
+      if (!window.__maprogPestana && intentos < 15) setTimeout(probar, 400);
+    })();
+  }
   // ¿Esta página es (o enlaza a) la descarga de la ruta? Se guarda para abrirla en Chrome si hace falta
   try {
     if (/download|descarg/i.test(location.pathname) && document.querySelector('form')) {
       MaprogBridge.downloadPage(location.href);
+      abrirPestanaArchivo();
     } else {
       var enlace = [].slice.call(document.querySelectorAll('a[href]')).map(function (a) { return a.href; })
         .filter(function (h) { return /^https?:/.test(h) && /download|descarg/i.test(h.split('#')[0]) && /[?&]id=\d+/.test(h); })[0];
