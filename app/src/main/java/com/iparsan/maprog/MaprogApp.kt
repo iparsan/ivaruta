@@ -28,6 +28,7 @@ class MaprogApp : Application(), ImageLoaderFactory {
         MapPrefs.init(this) // capa de mapa elegida (OpenStreetMap, Topo, IGN o Google)
         com.iparsan.maprog.ui.components.Connectivity.init(this)
         com.iparsan.maprog.ui.components.OfflineMaps.init(this)
+        com.iparsan.maprog.recording.Recorder.init(this) // distancia del aviso al salirse de la ruta
         RecordingService.createChannel(this)
     }
 

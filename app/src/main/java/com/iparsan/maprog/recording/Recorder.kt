@@ -40,6 +40,8 @@ data class RecState(
     val offRouteM: Double = 0.0,
     val nearWaypoint: String? = null,
     val reversed: Boolean = false,
+    /** A cuántos metros de la ruta se considera que te has salido (y vibra el móvil). Se elige en la app. */
+    val offRouteLimitM: Double = DEFAULT_OFF_ROUTE_M,
 ) {
     val active get() = status != RecStatus.IDLE
     fun elapsedMs(now: Long = System.currentTimeMillis()): Long {
@@ -47,9 +49,13 @@ data class RecState(
         val end = if (status == RecStatus.PAUSED) pausedAt else now
         return (end - startedAt - pausedTotalMs).coerceAtLeast(0)
     }
-    val isOffRoute get() = follow != null && offRouteM > OFF_ROUTE_M
+    val isOffRoute get() = follow != null && offRouteM > offRouteLimitM
 
-    companion object { const val OFF_ROUTE_M = 40.0 }
+    companion object {
+        const val DEFAULT_OFF_ROUTE_M = 40.0
+        /** Distancias que se pueden elegir para el aviso de «te has salido de la ruta». */
+        val OFF_ROUTE_OPTIONS = listOf(15, 20, 30, 40, 50, 75, 100, 150, 200)
+    }
 }
 
 /**
@@ -59,6 +65,21 @@ data class RecState(
 object Recorder {
     private val _state = MutableStateFlow(RecState())
     val state: StateFlow<RecState> = _state.asStateFlow()
+    private var prefs: android.content.SharedPreferences? = null
+
+    /** Carga los ajustes guardados (distancia del aviso de salirse de la ruta). */
+    fun init(context: android.content.Context) {
+        val p = context.getSharedPreferences("seguir_ruta", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        val m = p.getInt("aviso_m", RecState.DEFAULT_OFF_ROUTE_M.toInt()).toDouble()
+        _state.update { it.copy(offRouteLimitM = m) }
+    }
+
+    /** Cambia a cuántos metros de la ruta vibra el móvil, y lo guarda para la próxima vez. */
+    fun setOffRouteLimit(metros: Int) {
+        _state.update { it.copy(offRouteLimitM = metros.toDouble()) }
+        prefs?.edit()?.putInt("aviso_m", metros)?.apply()
+    }
 
     fun setActivity(key: String) = _state.update { it.copy(activity = key) }
 
@@ -82,7 +103,7 @@ object Recorder {
 
     fun addWaypoint(w: Wpt) = _state.update { it.copy(waypoints = it.waypoints + w) }
 
-    fun reset() { _state.value = RecState(activity = _state.value.activity) }
+    fun reset() { _state.value = RecState(activity = _state.value.activity, offRouteLimitM = _state.value.offRouteLimitM) }
 
     /** Llega una posición nueva del GPS. Devuelve eventos para avisar (vibrar) desde el servicio. */
     fun onLocation(lat: Double, lon: Double, ele: Double, accuracy: Float, speedMs: Float, time: Long): FollowEvent? {
@@ -104,7 +125,7 @@ object Recorder {
                 val (idx, d) = TrackMath.nearest(f.points, lat, lon, from = (s.followIndex - 20).coerceAtLeast(0), window = 400)
                 val (gIdx, gD) = if (d > 200) TrackMath.nearest(f.points, lat, lon) else idx to d
                 val wasOff = s.isOffRoute
-                val nowOff = gD > RecState.OFF_ROUTE_M
+                val nowOff = gD > s.offRouteLimitM
                 val near = f.waypoints.firstOrNull { TrackMath.distance(it.lat, it.lon, lat, lon) < 30 }?.name
                 if (nowOff && !wasOff) event = FollowEvent.OFF_ROUTE
                 if (!nowOff && wasOff) event = FollowEvent.BACK_ON_ROUTE

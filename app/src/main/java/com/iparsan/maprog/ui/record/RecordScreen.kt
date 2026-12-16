@@ -315,6 +315,10 @@ private fun IdleControls(
                 Text(followName, Modifier.weight(1f), maxLines = 1)
                 IconButton(onClick = onRemoveFollow) { Icon(Icons.Filled.Close, "Quitar ruta") }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("📳 Vibrar si me salgo más de", Modifier.weight(1f))
+                OffRouteLimitPicker(MaterialTheme.colorScheme.primary)
+            }
         }
         Box {
             OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
@@ -374,6 +378,7 @@ private fun FollowBanner(rec: RecState) {
             if (rec.followIndex == 0 && rec.lastLat != null && rec.offRouteM > 200) {
                 TextButton(onClick = { Recorder.reverseFollow() }) { Text("Invertir sentido", color = Color.White) }
             }
+            OffRouteLimitPicker(Color.White, prefix = "📳 ")
         }
         rec.nearWaypoint?.let { Text("📍 Cerca de: $it", color = Color.White, fontSize = 13.sp) }
     }
@@ -514,3 +519,23 @@ private fun permissionsToAsk(): Array<String> = buildList {
     add(Manifest.permission.ACCESS_COARSE_LOCATION)
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
+
+/** Botón que muestra la distancia del aviso de «te has salido de la ruta» y deja cambiarla. */
+@Composable
+private fun OffRouteLimitPicker(color: Color, prefix: String = "") {
+    val rec by Recorder.state.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text("$prefix${rec.offRouteLimitM.toInt()} m ▾", color = color, fontWeight = FontWeight.Bold)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            RecState.OFF_ROUTE_OPTIONS.forEach { m ->
+                DropdownMenuItem(
+                    text = { Text("$m m" + if (m == RecState.DEFAULT_OFF_ROUTE_M.toInt()) " (por defecto)" else "") },
+                    onClick = { Recorder.setOffRouteLimit(m); open = false },
+                )
+            }
+        }
+    }
+}

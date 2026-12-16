@@ -27,7 +27,7 @@ La app tiene tres pestañas: **Explora · Grabar ruta · Perfil**.
 | Ficha de ruta: mapa, estadísticas, perfil de elevación, fotos, waypoints, comentarios | ✅ | Compose + Canvas |
 | Grabar con GPS en segundo plano | ✅ Tiempo, distancia, desnivel, velocidad, altitud y precisión | Servicio en primer plano + `LocationManager` (sin Google) |
 | Botón rojo de pausa, waypoints con foto y tipo, elevación desplegable | ✅ | Cámara del sistema + FileProvider |
-| Seguir ruta: track en naranja, posición en azul, aviso al salirse, aviso cerca de waypoint | ✅ Vibra a más de 40 m de la ruta, avisa al llegar e invierte el sentido | Algoritmo de punto más cercano |
+| Seguir ruta: track en naranja, posición en azul, aviso al salirse, aviso cerca de waypoint | ✅ Vibra al salirte de la ruta (distancia configurable, 40 m por defecto), avisa al llegar e invierte el sentido | Algoritmo de punto más cercano |
 | Rutas guardadas sin conexión | ✅ Guardadas en el móvil y caché de mapas de 300 MB | Room (SQLite) |
 | Listas para organizar rutas | ✅ | Room |
 | Importar y exportar GPX, abrir .gpx desde otras apps | ✅ | Lector y escritor GPX 1.1 propio |
@@ -38,6 +38,7 @@ La app tiene tres pestañas: **Explora · Grabar ruta · Perfil**.
 
 **Novedades de la versión 1.4.0**
 - **Satélite sin conexión:** en la ficha de cada ruta hay un botón para descargar también la vista satélite (ortofoto PNOA del IGN, unos 25 cm por píxel, hasta zoom 17). Sin cobertura se ve eligiendo «Satélite IGN» en el botón de mapas. Solo cubre España.
+- **Aviso de salirse de la ruta configurable:** al seguir una ruta eliges a cuántos metros vibra el móvil (de 15 a 200 m; por defecto 40 m). Se queda guardado.
 
 **Novedades de la versión 1.3.3**
 - **Mapa más limpio:** botones + y − redondeados como el de elegir mapa (también en Google), créditos del mapa en una etiqueta pequeña que se lee sobre cualquier fondo y escala arriba a la izquierda con borde blanco.
