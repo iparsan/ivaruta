@@ -343,35 +343,47 @@ fun TrailDetailScreen(
                     ) {
                         Icon(Icons.Filled.Navigation, null); Spacer(Modifier.width(6.dp)); Text("Seguir ruta")
                     }
-                    // ---- Mapa sin conexión ----
-                    val clave = savedLocalId?.let { OfflineMaps.key(it) }
-                    val descargado = clave != null && OfflineMaps.downloaded.containsKey(clave)
-                    val prog = clave?.let { OfflineMaps.progress[it] }
+                    // ---- Mapas sin conexión: topográfico y satélite (PNOA), los dos del IGN ----
                     val online by com.iparsan.maprog.ui.components.Connectivity.online
-                    val mb = remember(t.points) { OfflineMaps.estimatedMb(t.points) }
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                val id = savedLocalId ?: repo.saveRemote(t).also { savedLocalId = it }
-                                OfflineMaps.download(OfflineMaps.key(id), t.name, t.points)
-                                toast("Descargando el mapa de la ruta (mapa topográfico del IGN)")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !descargado && (prog == null || prog.finished) && online && t.points.size >= 2,
-                    ) {
-                        Icon(if (descargado) Icons.Filled.DownloadDone else Icons.Filled.Download, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            when {
-                                descargado -> "Mapa descargado: lista para usar sin conexión"
-                                prog != null && !prog.finished -> "Descargando mapa… ${prog.done * 100 / maxOf(1, prog.total)} %"
-                                prog != null && prog.finished -> "Descarga incompleta: reintentar"
-                                !online -> "Sin conexión: no se puede descargar el mapa"
-                                else -> "Descargar para usar sin conexión (≈ $mb MB)"
+                    for (kind in OfflineMaps.Kind.entries) {
+                        val clave = savedLocalId?.let { OfflineMaps.key(it, kind) }
+                        val descargado = clave != null && OfflineMaps.downloaded.containsKey(clave)
+                        val prog = clave?.let { OfflineMaps.progress[it] }
+                        val mb = remember(t.points, kind) { OfflineMaps.estimatedMb(t.points, kind) }
+                        val que = if (kind == OfflineMaps.Kind.TOPO) "mapa" else "satélite"
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val id = savedLocalId ?: repo.saveRemote(t).also { savedLocalId = it }
+                                    OfflineMaps.download(OfflineMaps.key(id, kind), t.name, t.points, kind)
+                                    toast(
+                                        if (kind == OfflineMaps.Kind.TOPO) "Descargando el mapa de la ruta (mapa topográfico del IGN)"
+                                        else "Descargando la vista satélite de la ruta (ortofoto PNOA del IGN). Para verla, elige «Satélite IGN» en el botón de mapas."
+                                    )
+                                }
                             },
-                            maxLines = 1, softWrap = false,
-                        )
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !descargado && (prog == null || prog.finished) && online && t.points.size >= 2,
+                        ) {
+                            Icon(
+                                when {
+                                    descargado -> Icons.Filled.DownloadDone
+                                    else -> Icons.Filled.Download
+                                }, null, Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                when {
+                                    descargado -> if (kind == OfflineMaps.Kind.TOPO) "Mapa descargado: listo sin conexión" else "Satélite descargado: listo sin conexión"
+                                    prog != null && !prog.finished -> "Descargando $que… ${prog.done * 100 / maxOf(1, prog.total)} %"
+                                    prog != null && prog.finished -> "Descarga de $que incompleta: reintentar"
+                                    !online -> "Sin conexión: no se puede descargar el $que"
+                                    kind == OfflineMaps.Kind.TOPO -> "Descargar mapa sin conexión (≈ $mb MB)"
+                                    else -> "Descargar satélite sin conexión (≈ $mb MB)"
+                                },
+                                maxLines = 1, softWrap = false,
+                            )
+                        }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (t.remoteId != null && t.localId == null) {

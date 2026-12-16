@@ -56,7 +56,7 @@ enum class MapLayer(
     TOPO("Topográfico (OpenTopoMap)", "⛰️ Topo", TileSourceFactory.OpenTopo),
     OSM("OpenStreetMap", "🗺️ Callejero", TileSourceFactory.MAPNIK),
     IGN("Mapa topográfico IGN (se puede descargar)", "🧭 IGN", IgnTopo),
-    IGN_ORTO("Foto aérea IGN (PNOA)", "📷 Aérea IGN", IgnOrto),
+    IGN_ORTO("Satélite IGN · PNOA (se puede descargar)", "🛰️ Satélite IGN", IgnOrto),
     GOOGLE("Google Maps", "🌐 Google", null, GoogleMap.MAP_TYPE_NORMAL),
     GOOGLE_SAT("Google Satélite", "🛰️ Satélite", null, GoogleMap.MAP_TYPE_HYBRID),
     GOOGLE_TERRAIN("Google Relieve", "🏔️ Relieve", null, GoogleMap.MAP_TYPE_TERRAIN);
@@ -149,10 +149,11 @@ fun OsmMap(
     onMapReady: ((MapView) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    // Sin conexión se usa el mapa del IGN, que es el que Maprog descarga para las rutas
+    // Sin conexión se usa un mapa del IGN, que son los que Ivaruta descarga para las rutas
+    // (el topográfico o, si lo tienes elegido, la vista satélite PNOA)
     val online by Connectivity.online
     @Suppress("NAME_SHADOWING")
-    val layer = if (!online && layer != MapLayer.IGN) MapLayer.IGN else layer
+    val layer = if (!online && layer != MapLayer.IGN && layer != MapLayer.IGN_ORTO) MapLayer.IGN else layer
     val useGoogle = layer.isGoogle && GoogleMaps.available(context)
     androidx.compose.foundation.layout.Box(modifier.clipToBounds()) {
     if (useGoogle) {

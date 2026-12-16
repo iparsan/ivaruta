@@ -69,8 +69,9 @@ object Connectivity {
 }
 
 /**
- * Mapas para usar sin conexión: descarga el mapa topográfico del IGN de una franja alrededor de una ruta
- * (1,5 km a cada lado, de zoom 11 a 16) y lo guarda en la caché de mapas del móvil.
+ * Mapas para usar sin conexión: descarga el mapa topográfico del IGN (zoom 11 a 16) o la ortofoto
+ * del PNOA, la vista satélite (zoom 11 a 17), de una franja de 1,5 km a cada lado de una ruta,
+ * y lo guarda en la caché de mapas del móvil. Los dos son del IGN con licencia CC BY 4.0, que permite usarlos sin conexión.
  */
 object OfflineMaps {
     data class Info(val name: String, val tiles: Int, val bytes: Long, val date: Long)
@@ -81,11 +82,15 @@ object OfflineMaps {
     /** Rutas con el mapa descargado (se guarda en el móvil) */
     val downloaded = mutableStateMapOf<String, Info>()
 
+    /** Qué mapa se descarga: el topográfico o la vista satélite (ortofoto PNOA). */
+    enum class Kind(val source: OnlineTileSourceBase, val zMax: Int, val mediaBytes: Long, val prefix: String) {
+        TOPO(IgnTopo, 16, 22_000L, "trail:"),
+        SATELITE(IgnOrto, 17, 38_000L, "orto:"),
+    }
+
     private const val Z_MIN = 11
-    private const val Z_MAX = 16
     private const val CORREDOR_M = 1500.0
     private const val MAX_TESELAS = 4000
-    private const val TESELA_MEDIA_BYTES = 22_000L // estimación para avisar del tamaño
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var prefs: SharedPreferences? = null
@@ -102,12 +107,12 @@ object OfflineMaps {
         }
     }
 
-    fun key(localId: Long) = "trail:$localId"
+    fun key(localId: Long, kind: Kind = Kind.TOPO) = kind.prefix + localId
 
-    /** Teselas que cubren la franja de la ruta, de zoom 11 a 16 (si es enorme, se baja el zoom máximo). */
-    fun tilesFor(points: List<TrackPt>): Set<Long> {
+    /** Teselas que cubren la franja de la ruta, desde zoom 11 (si es enorme, se baja el zoom máximo). */
+    fun tilesFor(points: List<TrackPt>, zMaxInicial: Int = Kind.TOPO.zMax): Set<Long> {
         if (points.size < 2) return emptySet()
-        var zMax = Z_MAX
+        var zMax = zMaxInicial
         while (true) {
             val set = LinkedHashSet<Long>()
             for (z in Z_MIN..zMax) {
@@ -139,29 +144,31 @@ object OfflineMaps {
         }
     }
 
-    fun estimatedMb(points: List<TrackPt>): Int = ((tilesFor(points).size * TESELA_MEDIA_BYTES) / 1_000_000L).toInt().coerceAtLeast(1)
+    fun estimatedMb(points: List<TrackPt>, kind: Kind = Kind.TOPO): Int =
+        ((tilesFor(points, kind.zMax).size * kind.mediaBytes) / 1_000_000L).toInt().coerceAtLeast(1)
 
     /** Descarga (en segundo plano) el mapa de la ruta. Si ya está o se está descargando, no hace nada. */
-    fun download(key: String, name: String, points: List<TrackPt>) {
+    fun download(key: String, name: String, points: List<TrackPt>, kind: Kind = Kind.TOPO) {
+        val src = kind.source
         if (downloaded.containsKey(key) || progress[key]?.finished == false) return
         if (!Connectivity.online.value) return
         scope.launch {
-            val tiles = tilesFor(points).toList()
+            val tiles = tilesFor(points, kind.zMax).toList()
             progress[key] = Progress(0, tiles.size)
             val writer = SqlTileWriter()
             val caducidad = System.currentTimeMillis() + 365L * 24 * 3600 * 1000 // se guardan un año
-            val ua = "Maprog/${BuildConfig.VERSION_NAME} (https://github.com/ivarrado/maprog)"
+            val ua = "Ivaruta/${BuildConfig.VERSION_NAME} (https://ivaruta.app)"
             var hechas = 0; var fallos = 0; var bytes = 0L
             // De 4 en 4 para no saturar el servidor del IGN
             for (bloque in tiles.chunked(4)) {
                 val res = bloque.map { idx ->
                     async {
-                        if (writer.exists(IgnTopo, idx)) return@async 0L
+                        if (writer.exists(src, idx)) return@async 0L
                         runCatching {
-                            http.newCall(Request.Builder().url(IgnTopo.getTileURLString(idx)).header("User-Agent", ua).build()).execute().use { r ->
+                            http.newCall(Request.Builder().url(src.getTileURLString(idx)).header("User-Agent", ua).build()).execute().use { r ->
                                 val body = r.body?.bytes()
                                 if (!r.isSuccessful || body == null || body.isEmpty()) -1L
-                                else { writer.saveFile(IgnTopo, idx, ByteArrayInputStream(body), caducidad); body.size.toLong() }
+                                else { writer.saveFile(src, idx, ByteArrayInputStream(body), caducidad); body.size.toLong() }
                             }
                         }.getOrDefault(-1L)
                     }
@@ -187,6 +194,7 @@ object OfflineMaps {
     fun deleteAll() {
         scope.launch {
             runCatching { SqlTileWriter().purgeCache(IgnTopo.name()) }
+            runCatching { SqlTileWriter().purgeCache(IgnOrto.name()) }
             prefs?.edit()?.clear()?.apply()
             downloaded.clear()
             progress.clear()

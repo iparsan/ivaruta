@@ -34,6 +34,10 @@ La app tiene tres pestañas: **Explora · Grabar ruta · Perfil**.
 | Cuentas, perfil, seguir a usuarios, aplausos, comentarios | ✅ | Supabase Auth + RLS |
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
+| Mapas sin conexión: topográfico y satélite | ✅ IGN (MTN) y ortofoto PNOA, descargados por ruta | WMTS del IGN, CC BY 4.0 |
+
+**Novedades de la versión 1.4.0**
+- **Satélite sin conexión:** en la ficha de cada ruta hay un botón para descargar también la vista satélite (ortofoto PNOA del IGN, unos 25 cm por píxel, hasta zoom 17). Sin cobertura se ve eligiendo «Satélite IGN» en el botón de mapas. Solo cubre España.
 
 **Novedades de la versión 1.3.3**
 - **Mapa más limpio:** botones + y − redondeados como el de elegir mapa (también en Google), créditos del mapa en una etiqueta pequeña que se lee sobre cualquier fondo y escala arriba a la izquierda con borde blanco.

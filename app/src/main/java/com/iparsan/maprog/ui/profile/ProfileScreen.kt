@@ -167,12 +167,12 @@ fun ProfileScreen(
                         items(myTrails, key = { it.id }) { t -> LocalCard(t, onOpenLocal) }
                     }
                     1 -> {
-                        // Mapas descargados para usar sin conexión (mapa topográfico del IGN)
+                        // Mapas descargados para usar sin conexión (topográfico y satélite del IGN)
                         val mapas = com.iparsan.maprog.ui.components.OfflineMaps.downloaded
                         if (mapas.isNotEmpty()) item {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "🧭 Mapas sin conexión: ${mapas.size} rutas · ${com.iparsan.maprog.ui.components.OfflineMaps.totalBytes() / 1_000_000} MB",
+                                    "🧭 Mapas sin conexión: ${mapas.size} descargas · ${com.iparsan.maprog.ui.components.OfflineMaps.totalBytes() / 1_000_000} MB",
                                     Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                                 )
                                 TextButton(onClick = {
